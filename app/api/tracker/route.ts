@@ -5,7 +5,15 @@ import { getCounts, updateCount } from '@/lib/storage';
 export const dynamic = 'force-dynamic'; // Prevent caching so data is always fresh
 
 // GET: Fetch current counts
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const secretParam = searchParams.get('secret');
+
+  // If the user is trying to log in (passing a secret), verify it
+  if (secretParam && secretParam !== process.env.ADMIN_SECRET) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const counts = await getCounts();
   return new NextResponse(JSON.stringify(counts), {
     status: 200,
