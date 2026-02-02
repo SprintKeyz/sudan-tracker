@@ -1,65 +1,91 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState, useMemo } from 'react';
+import { BarChart, Bar, XAxis, Cell, ResponsiveContainer } from 'recharts';
+
+type Data = { [key: string]: number };
+const COLORS = ['#002244', '#FF5733', '#C60C30'];
+
+// This custom renderer draws the text manually so it doesn't flicker 
+// during the Bar's entry/exit animation.
+const renderCustomLabel = (props: any) => {
+  const { x, y, width, value } = props;
+  return (
+    <text 
+      x={x + width / 2} 
+      y={y - 20} 
+      fill="#000" 
+      textAnchor="middle" 
+      dominantBaseline="middle"
+      style={{ fontSize: '48px', fontWeight: '900', fontFamily: 'sans-serif' }}
+    >
+      {value}
+    </text>
+  );
+};
 
 export default function Home() {
+  const [data, setData] = useState<Data | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const res = await fetch('/api/tracker', { cache: 'no-store' });
+      const json = await res.json();
+      setData(prev => JSON.stringify(prev) === JSON.stringify(json) ? prev : json);
+    };
+    fetchData();
+    const interval = setInterval(fetchData, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const chartData = useMemo(() => {
+    if (!data) return [];
+    return Object.keys(data).map((key, index) => ({
+      name: key,
+      count: data[key],
+      color: COLORS[index % COLORS.length]
+    }));
+  }, [data]);
+
+  if (!data) return <div style={{ textAlign: 'center', padding: '50px', fontFamily: 'sans-serif' }}>Loading...</div>;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <main style={{ 
+      minHeight: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      backgroundColor: '#fff',
+      fontFamily: 'sans-serif'
+    }}>
+      <h1 style={{ fontSize: '64px', fontWeight: '900', marginBottom: '60px', textTransform: 'uppercase' }}>
+        Live Tally
+      </h1>
+      
+      <div style={{ width: '90%', maxWidth: '1000px', height: '60vh' }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 80, right: 30, left: 30, bottom: 20 }}>
+            <XAxis 
+              dataKey="name" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fontSize: 24, fontWeight: '900', fill: '#000' }} 
+              dy={20} 
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <Bar 
+              dataKey="count" 
+              radius={[15, 15, 15, 15]} 
+              animationDuration={800}
+              label={renderCustomLabel} // Using custom flicker-free label
+            >
+              {chartData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </main>
   );
 }
