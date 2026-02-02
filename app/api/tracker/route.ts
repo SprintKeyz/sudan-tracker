@@ -7,7 +7,13 @@ export const dynamic = 'force-dynamic'; // Prevent caching so data is always fre
 // GET: Fetch current counts
 export async function GET() {
   const counts = await getCounts();
-  return NextResponse.json(counts);
+  return new NextResponse(JSON.stringify(counts), {
+    status: 200,
+    headers: {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      'Content-Type': 'application/json',
+    },
+  });
 }
 
 // POST: Update a count
