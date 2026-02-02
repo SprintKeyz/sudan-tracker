@@ -12,7 +12,7 @@ export default function AdminPage() {
     if (!isAuth) return;
     const fetchIt = () => fetch('/api/tracker').then(r => r.json()).then(setData);
     fetchIt();
-    const inv = setInterval(fetchIt, 1000);
+    const inv = setInterval(fetchIt, 5000);
     return () => clearInterval(inv);
   }, [isAuth]);
 
