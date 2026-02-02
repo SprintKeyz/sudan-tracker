@@ -1,10 +1,9 @@
 // lib/storage.ts
-import fs from 'fs/promises';
-import path from 'path';
+import { Redis } from '@upstash/redis'
 
-const DB_PATH = path.join(process.cwd(), 'data.json');
+const redis = Redis.fromEnv()
+const DB_KEY = 'tracker_data';
 
-// The initial state if no file exists
 const DEFAULT_DATA = {
   "Seahawks": 0,
   "Bad Bunny": 0,
@@ -13,25 +12,34 @@ const DEFAULT_DATA = {
 
 export async function getCounts() {
   try {
-    const data = await fs.readFile(DB_PATH, 'utf-8');
-    return JSON.parse(data);
+    const data = await redis.get<Record<string, number>>(DB_KEY);
+    return data || DEFAULT_DATA;
   } catch (error) {
-    // If file doesn't exist, create it
-    await fs.writeFile(DB_PATH, JSON.stringify(DEFAULT_DATA, null, 2));
+    console.error("Redis Get Error:", error);
     return DEFAULT_DATA;
   }
 }
 
 export async function updateCount(category: string, increment: number) {
-  const current = await getCounts();
-  
-  if (typeof current[category] === 'number') {
-    current[category] += increment;
-    // Prevent negative numbers
-    if (current[category] < 0) current[category] = 0;
+  try {
+    const current = await getCounts() as Record<string, number>;
     
-    await fs.writeFile(DB_PATH, JSON.stringify(current, null, 2));
-    return current;
+    // Reset Logic
+    if (increment === -999) {
+      await redis.set(DB_KEY, DEFAULT_DATA);
+      return DEFAULT_DATA;
+    }
+
+    // Check if the category exists in our record
+    if (category in current) {
+      current[category] = Math.max(0, current[category] + increment);
+      await redis.set(DB_KEY, current);
+      return current;
+    }
+    
+    return null;
+  } catch (error) {
+    console.error("Redis Set Error:", error);
+    return null;
   }
-  return null;
 }

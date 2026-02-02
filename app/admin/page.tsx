@@ -17,11 +17,21 @@ export default function AdminPage() {
   }, [isAuth]);
 
   const update = async (category: string, change: number) => {
-    setData(prev => prev ? { ...prev, [category]: Math.max(0, prev[category] + change) } : null);
+    // Optimistic UI update
+    if (change !== -999) {
+      setData(prev => prev ? { ...prev, [category]: Math.max(0, prev[category] + change) } : null);
+    }
+    
     await fetch('/api/tracker', {
       method: 'POST',
       body: JSON.stringify({ category, change, secret }),
     });
+  };
+
+  const handleReset = () => {
+    if (confirm("Are you sure you want to reset all counts to zero?")) {
+      update("Seahwaks", -999); // Trigger reset logic in storage.ts
+    }
   };
 
   if (!isAuth) {
@@ -48,7 +58,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f4f4f7', padding: '20px', fontFamily: 'sans-serif' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f4f4f7', padding: '20px', fontFamily: 'sans-serif', paddingBottom: '100px' }}>
       <div style={{ maxWidth: '450px', margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 0' }}>
           <h2 style={{ fontSize: '18px', fontWeight: '900', color: '#888', textTransform: 'uppercase' }}>Remote Control</h2>
@@ -75,6 +85,13 @@ export default function AdminPage() {
             </div>
           </div>
         ))}
+
+        <button 
+          onClick={handleReset}
+          style={{ width: '100%', marginTop: '40px', padding: '20px', borderRadius: '20px', backgroundColor: '#000', color: '#fff', fontWeight: 'bold', border: 'none', cursor: 'pointer' }}
+        >
+          RESET ALL DATA
+        </button>
       </div>
     </div>
   );
